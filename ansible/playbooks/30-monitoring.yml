@@ -1,0 +1,133 @@
+---
+# Prometheus + Grafana + node_exporter, as containers, driven from the
+# Ansible controller. Bind mounts carry config in; a named volume keeps Grafana
+# state across container replacement.
+#
+# node_exporter runs on the web server (port 9100), Prometheus scrapes it,
+# Grafana is exposed only through the Cloudflare Tunnel.
+- name: Monitoring stack
+  hosts: web:monitoring
+  become: true
+
+  vars:
+    monitoring_dir: /opt/monitoring
+    monitoring_network: monitoring
+    prometheus_port: 9090
+    grafana_port: 3000
+    node_exporter_port: 9100
+
+  tasks:
+    - name: Create stack directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0755"
+        owner: root
+        group: root
+      loop:
+        - "{{ monitoring_dir }}"
+        - "{{ monitoring_dir }}/prometheus"
+        - "{{ monitoring_dir }}/grafana/provisioning/datasources"
+        - "{{ monitoring_dir }}/grafana/provisioning/dashboards"
+        - "{{ monitoring_dir }}/grafana/dashboards"
+
+    # ---- node_exporter (web server only) -------------------------------------
+    - name: Run node_exporter on the web server
+      community.docker.docker_container:
+        name: node_exporter
+        image: quay.io/prometheus/node-exporter:v1.8.2
+        state: started
+        restart_policy: unless-stopped
+        network_mode: host
+        pid_mode: host
+        command:
+          - "--path.rootfs=/host"
+        volumes:
+          # -rprivate keeps this working on hosts whose / is a private mount
+          # (containers, systemd-nspawn). rslave needs a slave/shared mount.
+          - "/:/host:ro"
+      when: "'web' in group_names"
+
+    # ---- Prometheus ----------------------------------------------------------
+    - name: Create the monitoring bridge network
+      community.docker.docker_network:
+        name: "{{ monitoring_network }}"
+        driver: bridge
+      when: "'monitoring' in group_names"
+
+    - name: Render prometheus.yml as a bind-mounted host file
+      ansible.builtin.template:
+        src: "{{ playbook_dir }}/../templates/prometheus.yml.j2"
+        dest: "{{ monitoring_dir }}/prometheus/prometheus.yml"
+        mode: "0644"
+      notify: Restart prometheus
+
+    - name: Run Prometheus
+      community.docker.docker_container:
+        name: prometheus
+        image: prom/prometheus:v2.54.1
+        state: started
+        restart_policy: unless-stopped
+        published_ports:
+          - "{{ prometheus_port }}:9090"
+        volumes:
+          - "{{ monitoring_dir }}/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro"
+        networks:
+          - name: "{{ monitoring_network }}"
+      when: "'monitoring' in group_names"
+
+    # ---- Grafana -------------------------------------------------------------
+    - name: Provision datasource
+      ansible.builtin.template:
+        src: "{{ playbook_dir }}/../templates/grafana-datasource.yml.j2"
+        dest: "{{ monitoring_dir }}/grafana/provisioning/datasources/prometheus.yml"
+        mode: "0644"
+      notify: Restart grafana
+
+    - name: Provision dashboard provider
+      ansible.builtin.template:
+        src: "{{ playbook_dir }}/../templates/grafana-dashboard-provider.yml.j2"
+        dest: "{{ monitoring_dir }}/grafana/provisioning/dashboards/default.yml"
+        mode: "0644"
+      notify: Restart grafana
+
+    - name: Copy dashboard JSON
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../files/grafana-dashboard.json"
+        dest: "{{ monitoring_dir }}/grafana/dashboards/node-exporter.json"
+        mode: "0644"
+      notify: Restart grafana
+
+    - name: Run Grafana with a named volume for its state
+      community.docker.docker_container:
+        name: grafana
+        image: grafana/grafana:11.2.0
+        state: started
+        restart_policy: unless-stopped
+        published_ports:
+          - "{{ grafana_port }}:3000"
+        env:
+          GF_SECURITY_ADMIN_PASSWORD: "{{ grafana_admin_password }}"
+          GF_USERS_ALLOW_SIGN_UP: "false"
+          GF_SERVER_ROOT_URL: "https://{{ monitoring_domain }}"
+          GF_SERVER_SERVE_FROM_SUB_PATH: "false"
+        volumes:
+          - "{{ monitoring_dir }}/grafana/provisioning:/etc/grafana/provisioning:ro"
+          - "{{ monitoring_dir }}/grafana/dashboards:/var/lib/grafana/dashboards:ro"
+          - grafana-data:/var/lib/grafana
+        networks:
+          - name: "{{ monitoring_network }}"
+      when: "'monitoring' in group_names"
+
+  handlers:
+    - name: Restart prometheus
+      community.docker.docker_container:
+        name: prometheus
+        state: started
+        restart: true
+
+    - name: Restart grafana
+      community.docker.docker_container:
+        name: grafana
+        state: started
+        restart: true

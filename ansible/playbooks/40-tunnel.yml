@@ -1,0 +1,74 @@
+---
+# Cloudflare Tunnel on the monitoring server. Grafana stays private: no inbound
+# port is opened, cloudflared makes an outbound connection and Cloudflare
+# routes monitoring.<domain> to it.
+- name: Cloudflare Tunnel for Grafana
+  hosts: monitoring
+  become: true
+
+  vars:
+    cloudflared_dir: /etc/cloudflared
+    tunnel_id: "{{ lookup('env', 'CF_TUNNEL_ID') }}"
+
+  tasks:
+    - name: Require CF_TUNNEL_ID and CF_TUNNEL_TOKEN
+      ansible.builtin.assert:
+        that:
+          - tunnel_id | length > 0
+          - lookup('env', 'CF_TUNNEL_TOKEN') | length > 0
+        fail_msg: "Export CF_TUNNEL_ID and CF_TUNNEL_TOKEN before running."
+
+    - name: Install cloudflared
+      ansible.builtin.yum_repository:
+        name: cloudflared
+        description: Cloudflare daemon repository
+        baseurl: https://pkg.cloudflare.com/cloudflared-ascii/$basearch
+        gpgcheck: true
+        gpgkey: https://pkg.cloudflare.com/cloudflare-main.gpg
+        enabled: true
+
+    - name: Install the package
+      ansible.builtin.dnf:
+        name: cloudflared
+        state: present
+
+    - name: Create config directory
+      ansible.builtin.file:
+        path: "{{ cloudflared_dir }}"
+        state: directory
+        mode: "0700"
+
+    - name: Write tunnel config (Grafana on localhost:3000)
+      ansible.builtin.copy:
+        dest: "{{ cloudflared_dir }}/config.yml"
+        mode: "0600"
+        content: |
+          tunnel: {{ tunnel_id }}
+          credentials-file: {{ cloudflared_dir }}/{{ tunnel_id }}.json
+          no-autoupdate: true
+          ingress:
+            - hostname: {{ monitoring_domain }}
+              service: http://localhost:3000
+            - service: http_status:404
+      notify: Restart cloudflared
+
+    - name: Install the tunnel as a systemd service
+      ansible.builtin.command:
+        cmd: cloudflared service install {{ lookup('env', 'CF_TUNNEL_TOKEN') }}
+        creates: /etc/systemd/system/cloudflared.service
+      no_log: true
+      notify: Restart cloudflared
+
+    - name: Enable and start cloudflared
+      ansible.builtin.systemd:
+        name: cloudflared
+        enabled: true
+        state: started
+        daemon_reload: true
+
+  handlers:
+    - name: Restart cloudflared
+      ansible.builtin.systemd:
+        name: cloudflared
+        state: restarted
+        daemon_reload: true

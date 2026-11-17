@@ -1,0 +1,76 @@
+# Publish README.md as a GitHub Pages site.
+# Bonus: the page is served from a custom domain (see app/CNAME).
+name: docs
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "README.md"
+      - "docs/**"
+      - ".github/workflows/docs.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Assemble the site
+        run: |
+          set -euo pipefail
+          mkdir -p public
+
+          # No local Jekyll build: send the markdown through GitHub's own
+          # renderer on the fly using the pages build is simpler, but we want
+          # a plain static page so an outage on Actions never blanks the docs.
+          cp README.md public/index.md
+
+          if [ -f app/CNAME ]; then cp app/CNAME public/CNAME; fi
+
+          # Minimal shell so index.md renders without Jekyll templates.
+          cat > public/index.html <<'HTML'
+          <!doctype html>
+          <meta charset="utf-8">
+          <title>DevOps Final Project</title>
+          <meta name="viewport" content="width=device-width, initial-scale=1">
+          <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/github-markdown-css@5/github-markdown-dark.css">
+          <style>
+            body { box-sizing: border-box; min-width: 200px; max-width: 980px;
+                   margin: 0 auto; padding: 45px; background: #0d1117; }
+            @media (max-width: 767px) { body { padding: 15px; } }
+          </style>
+          <article class="markdown-body" id="c"></article>
+          <script src="https://cdn.jsdelivr.net/npm/marked@12/marked.min.js"></script>
+          <script>
+            fetch('index.md')
+              .then(r => r.text())
+              .then(t => {
+                document.getElementById('c').innerHTML = marked.parse(t);
+              });
+          </script>
+          HTML
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

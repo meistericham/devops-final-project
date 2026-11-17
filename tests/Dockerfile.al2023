@@ -1,0 +1,17 @@
+FROM amazonlinux:2023
+
+# Mirrors the target: AL2023, dnf, systemd, ec2-user with passwordless sudo.
+RUN dnf install -y --setopt=install_weak_deps=False \
+      openssh-server sudo python3 systemd \
+ && dnf clean all \
+ && ssh-keygen -A \
+ && useradd -m -s /bin/bash ec2-user \
+ && echo 'ec2-user ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/ec2-user \
+ && chmod 440 /etc/sudoers.d/ec2-user \
+ && echo 'ec2-user:testpass' | chpasswd \
+ && sed -i 's/^#\?PasswordAuthentication.*/PasswordAuthentication yes/' /etc/ssh/sshd_config \
+ && sed -i 's/^#\?PermitRootLogin.*/PermitRootLogin no/' /etc/ssh/sshd_config
+
+EXPOSE 22
+
+CMD ["/usr/sbin/init"]

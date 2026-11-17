@@ -1,0 +1,17 @@
+---
+# One entrypoint. Each play is tagged so CI / the rubric can be demonstrated
+# per section: ansible-playbook playbooks/site.yml --tags monitoring
+- ansible.builtin.import_playbook: 00-base.yml
+  tags: [base]
+
+- ansible.builtin.import_playbook: 10-docker.yml
+  tags: [docker, configuration]
+
+- ansible.builtin.import_playbook: 30-monitoring.yml
+  tags: [monitoring]
+
+- ansible.builtin.import_playbook: 20-app.yml
+  tags: [app, deploy]
+
+- ansible.builtin.import_playbook: 40-tunnel.yml
+  tags: [tunnel, domain]

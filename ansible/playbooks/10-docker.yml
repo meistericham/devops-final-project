@@ -1,0 +1,46 @@
+---
+# Install Docker Engine on web + monitoring.
+#
+# AL2023 already ships a maintained docker package in its own repo
+# (docker >= 25, containerd, docker-compose plugin not included by default).
+# Pulling from download.docker.com on AL2023 is fragile — the geerlingguy role's
+# repo-add path skips GPG verification for that baseurl, which 404s. Using the
+# distro package keeps the play idempotent and reproducible.
+- name: Install Docker Engine on Amazon Linux 2023
+  hosts: web:monitoring
+  become: true
+
+  vars:
+    docker_packages:
+      - docker
+    docker_users:
+      - ec2-user
+
+  tasks:
+    - name: Install docker from the AL2023 repository
+      ansible.builtin.dnf:
+        name: "{{ docker_packages }}"
+        state: present
+
+    - name: Enable and start docker
+      ansible.builtin.systemd:
+        name: docker
+        enabled: true
+        state: started
+        daemon_reload: true
+
+    - name: Add operators to the docker group
+      ansible.builtin.user:
+        name: "{{ item }}"
+        groups: docker
+        append: true
+      loop: "{{ docker_users }}"
+
+    - name: Report version (proof for documentation)
+      ansible.builtin.command: docker --version
+      changed_when: false
+      register: docker_version
+
+    - name: Show version
+      ansible.builtin.debug:
+        msg: "{{ docker_version.stdout }}"

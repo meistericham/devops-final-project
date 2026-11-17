@@ -1,0 +1,45 @@
+# --- Terraform ---
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+*.tfstate.backup
+crash.log
+crash.*.log
+*.tfvars
+*.tfvars.json
+!example.tfvars
+tfplan
+terraform/plan.txt
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# --- Ansible ---
+ansible/collections/
+ansible/roles/geerlingguy.*/
+ansible/roles/ansible-role-*/
+*.retry
+ansible/vault-password*
+.vault_pass
+
+# --- Secrets ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*-credentials.json
+cf-tunnel-*.json
+ansible/files/*.pem
+
+# --- Build artefacts ---
+app/__pycache__/
+*.pyc
+*.tar
+
+# --- OS / editor ---
+.DS_Store
+.idea/
+.vscode/
+*.swp

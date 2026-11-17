@@ -1,0 +1,99 @@
+---
+# Deploy the application container on the web server from private ECR.
+# Requires: ECR IAM role attached (terraform/compute.tf) — no long-lived keys.
+#
+# Test without an AWS account:
+#   ansible-playbook playbooks/20-app.yml \
+#     -e local_image=devops-test/ship:latest     # skips ECR login + pull
+- name: Deploy application container to the web server
+  hosts: web
+  become: true
+
+  vars:
+    ecr_registry: "{{ lookup('env', 'ECR_REGISTRY') }}"
+    ecr_repo: "{{ lookup('env', 'ECR_REPO') | default('devops-bootcamp/final-project-hisyam') }}"
+    image_tag: "{{ lookup('env', 'IMAGE_TAG') | default('latest', true) }}"
+    app_container_name: ship
+    app_host_port: 80
+
+    # When set, bypass ECR entirely (used by the local integration test).
+    local_image: ""
+
+    image_ref: >-
+      {{ local_image if local_image | length > 0
+         else ecr_registry ~ '/' ~ ecr_repo ~ ':' ~ image_tag }}
+
+  tasks:
+    - name: Require ECR_REGISTRY unless a local image was supplied
+      ansible.builtin.assert:
+        that:
+          - local_image | length > 0 or ecr_registry | length > 0
+        fail_msg: >-
+          Set ECR_REGISTRY=123456789012.dkr.ecr.ap-southeast-1.amazonaws.com
+          (or pass -e local_image=repo:tag for a local test).
+
+    - name: Fetch a short-lived ECR password
+      ansible.builtin.shell: |
+        set -euo pipefail
+        aws ecr get-login-password --region "{{ aws_region }}"
+      args:
+        executable: /bin/bash
+      register: ecr_password
+      changed_when: false
+      no_log: true
+      when: local_image | length == 0
+
+    - name: Log in to ECR
+      community.docker.docker_login:
+        registry_url: "{{ ecr_registry }}"
+        username: AWS
+        password: "{{ ecr_password.stdout }}"
+        reauthorize: true
+      no_log: true
+      when: local_image | length == 0
+
+    - name: Pull application image
+      community.docker.docker_image:
+        name: "{{ image_ref }}"
+        source: pull
+        force_source: true
+      when: local_image | length == 0
+
+    - name: Run application container
+      community.docker.docker_container:
+        name: "{{ app_container_name }}"
+        image: "{{ image_ref }}"
+        state: started
+        restart_policy: unless-stopped
+        published_ports:
+          - "{{ app_host_port }}:80"
+        healthcheck:
+          test:
+            - CMD
+            - python
+            - "-c"
+            - "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:80/healthz', timeout=2).status==200 else 1)"
+          interval: 30s
+          timeout: 3s
+          retries: 3
+        comparisons:
+          image: strict
+
+    - name: Wait for /healthz to answer 200
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ app_host_port }}/healthz"
+        status_code: 200
+      register: health
+      retries: 12
+      delay: 5
+      until: health.status == 200
+
+    - name: Show which container answered
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ app_host_port }}/"
+        status_code: 200
+      register: page
+
+    - name: Report
+      ansible.builtin.debug:
+        msg: "{{ image_ref }} healthy on :{{ app_host_port }} ({{ page.status }} {{ page.content_type }})"

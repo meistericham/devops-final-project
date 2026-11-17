@@ -1,0 +1,35 @@
+# Ansible integration test — 2026-11-17T22:18:04Z
+
+Target: Amazon Linux 2023 containers (dnf, systemd, ec2-user, passwordless sudo)
+Host A: web01 (node_exporter + app)   Host B: mon01 (prometheus + grafana)
+
+## Containers running on web
+NAMES           IMAGE                                     STATUS
+ship            devops-test/ship:latest                   Up 15 seconds (health: starting)
+node_exporter   quay.io/prometheus/node-exporter:v1.8.2   Up 2 minutes
+
+## Containers running on monitoring
+NAMES        IMAGE                     STATUS
+grafana      grafana/grafana:11.2.0    Up About a minute
+prometheus   prom/prometheus:v2.54.1   Up 2 minutes
+
+## Grafana provisioned datasource (resolves via bridge network)
+        "name": "Prometheus",
+        "type": "prometheus",
+        "url": "http://prometheus:9090",
+
+## Grafana provisioned dashboard
+        "uid": "bg4m3i9opt3i8d",
+        "title": "DevOps",
+        "uid": "devops-nodes",
+        "title": "DevOps Final Project \u00b7 Node Exporter",
+
+## Health endpoints
+prometheus :9090/-/healthy  -> HTTP 200
+grafana    :3000/api/health -> {
+  "database": "ok",
+  "version": "11.2.0",
+  "commit": "2a88694fd3ced0335bf3726cc5d0adc2d1858855"
+}
+node_exp   :9100/metrics    -> HTTP 200
+app        :80/healthz      -> HTTP 200

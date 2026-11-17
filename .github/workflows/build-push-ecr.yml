@@ -1,0 +1,89 @@
+# Bonus: build the app image and push it to ECR on every push to main.
+# The destination repo is created by Terraform (`terraform/ecr.tf`); this
+# workflow never creates it, so a missing repo is a real failure, not a surprise.
+name: build-push-ecr
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "app/**"
+      - ".github/workflows/build-push-ecr.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # OIDC — no long-lived AWS keys in GitHub
+
+concurrency:
+  group: build-push-ecr-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  AWS_REGION: ap-southeast-1
+  ECR_REPOSITORY: devops-bootcamp/final-project-hisyam
+
+jobs:
+  build:
+    name: Build and push
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_GITHUB_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Log in to ECR
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build image
+        working-directory: app
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+        run: |
+          docker build \
+            --tag "$REGISTRY/$ECR_REPOSITORY:${{ github.sha }}" \
+            --tag "$REGISTRY/$ECR_REPOSITORY:latest" \
+            --label "org.opencontainers.image.revision=${{ github.sha }}" \
+            --label "org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}" \
+            .
+
+      - name: Smoke test the built image
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+        run: |
+          set -euo pipefail
+          docker run -d --name smoke -p 8080:80 "$REGISTRY/$ECR_REPOSITORY:${{ github.sha }}"
+          for i in $(seq 1 20); do
+            if curl -fsS http://localhost:8080/healthz >/dev/null; then
+              echo "healthz OK after ${i}s"
+              docker rm -f smoke
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "healthz never became healthy"
+          docker logs smoke
+          docker rm -f smoke
+          exit 1
+
+      - name: Push both tags
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+        run: |
+          docker push "$REGISTRY/$ECR_REPOSITORY:${{ github.sha }}"
+          docker push "$REGISTRY/$ECR_REPOSITORY:latest"
+
+      - name: Record image digest
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+        run: |
+          aws ecr describe-images \
+            --repository-name "$ECR_REPOSITORY" \
+            --image-ids imageTag="${{ github.sha }}" \
+            --query 'imageDetails[0].imageDigest' --output text

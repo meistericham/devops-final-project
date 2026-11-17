@@ -1,0 +1,29 @@
+# Prometheus scrape config, rendered onto the monitoring server.
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    environment: devops-bootcamp
+    project: {{ project_name }}
+
+scrape_configs:
+  # Self.
+  - job_name: prometheus
+    static_configs:
+      - targets:
+          - localhost:{{ prometheus_port }}
+
+  # The web server, via node_exporter. Brief: 9100 on 10.0.0.5.
+  - job_name: node
+    static_configs:
+      - targets:
+          - {{ web_private_ip }}:{{ node_exporter_port }}
+        labels:
+          instance_name: web
+          role: application
+
+  # Grafana's own metrics (optional but free).
+  - job_name: grafana
+    static_configs:
+      - targets:
+          - localhost:3000

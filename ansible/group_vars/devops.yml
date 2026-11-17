@@ -1,0 +1,15 @@
+---
+# Shared defaults for every host group. Override per-environment with
+# ansible-playbook -e @group_vars/prod.yml or CI secrets.
+aws_region: ap-southeast-1
+project_name: devops
+web_private_ip: 10.0.0.5
+monitoring_private_ip: 10.0.0.136
+controller_private_ip: 10.0.0.135
+
+# Domains are set here so the tunnel and Grafana agree on the same name.
+web_domain: devops.hisyam.com
+monitoring_domain: monitoring.devops.hisyam.com
+
+# Never puts a password in the repo; sourced from the environment.
+grafana_admin_password: "{{ lookup('env', 'GRAFANA_ADMIN_PASSWORD') | default('changeme', true) }}"

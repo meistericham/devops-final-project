@@ -1,0 +1,52 @@
+---
+# Common baseline for every managed host. Idempotent by construction:
+# every task declares desired state; nothing is shell-appended blindly.
+- name: Base hardening and prerequisites
+  hosts: web:monitoring
+  become: true
+
+  vars:
+    # NOTE: do NOT add `curl` here. AL2023 ships `curl-minimal`, which conflicts
+    # with the full `curl` package and makes dnf depsolve fail with a wall of
+    # "curl-minimal conflicts with curl provided by ...". `curl-minimal` already
+    # provides the `curl` binary.
+    base_packages:
+      - git
+      - tar
+      - unzip
+      - python3-pip
+
+    # community.docker talks to the daemon and needs `requests` in the
+    # interpreter Ansible selects on the target. `pip` (the module) itself needs
+    # `packaging`, so it must arrive with pip.
+    base_pip_packages:
+      - packaging
+      - requests
+
+  tasks:
+    - name: Verify package cache is readable
+      ansible.builtin.command: dnf makecache --quiet
+      changed_when: false
+      check_mode: false
+
+    - name: Install base packages
+      ansible.builtin.dnf:
+        name: "{{ base_packages }}"
+        state: present
+
+    - name: Install Python dependencies for Ansible modules
+      ansible.builtin.pip:
+        name: "{{ base_pip_packages }}"
+        state: present
+        executable: pip3
+
+    - name: Ensure timezone is UTC (log correlation)
+      community.general.timezone:
+        name: UTC
+
+    - name: Enable and start SSM agent
+      ansible.builtin.systemd:
+        name: amazon-ssm-agent
+        enabled: true
+        state: started
+      failed_when: false # not present in the local test image

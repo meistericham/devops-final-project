@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>devops-bootcamp · final project</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; display: grid; place-items: center;
+      font: 15px/1.6 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+      background: #0b0f14; color: #e6edf3;
+      background-image: radial-gradient(circle at 20% 0%, #12324a 0%, transparent 55%),
+                        radial-gradient(circle at 85% 100%, #1d1040 0%, transparent 50%);
+    }
+    main { width: min(760px, 92vw); padding: 2rem 0; }
+    .badge {
+      display: inline-flex; align-items: center; gap: .5rem;
+      padding: .35rem .75rem; border-radius: 999px; font-size: .78rem;
+      letter-spacing: .04em; text-transform: uppercase;
+      background: rgba(56,189,248,.12); border: 1px solid rgba(56,189,248,.35);
+      color: #7dd3fc;
+    }
+    .dot { width: .5rem; height: .5rem; border-radius: 50%; background: #22c55e; box-shadow: 0 0 8px #22c55e; }
+    h1 { font-size: clamp(1.9rem, 5vw, 3rem); line-height: 1.1; margin: 1.2rem 0 .5rem; font-weight: 700; letter-spacing: -.02em; }
+    h1 span { color: #38bdf8; }
+    p.lead { color: #94a3b8; margin: 0 0 2rem; max-width: 54ch; }
+    .grid { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+    .card {
+      padding: 1rem 1.1rem; border-radius: 12px;
+      background: rgba(148,163,184,.06); border: 1px solid rgba(148,163,184,.18);
+    }
+    .card .k { font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; color: #64748b; }
+    .card .v { margin-top: .25rem; font-weight: 600; color: #e2e8f0; word-break: break-word; }
+    footer { margin-top: 2.5rem; font-size: .8rem; color: #475569; }
+    a { color: #7dd3fc; }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="badge"><span class="dot"></span> live · containerised</div>
+    <h1>Trust me, I'm a <span>DevOps engineer</span></h1>
+    <p class="lead">
+      Infrastructure provisioned by Terraform, configured by Ansible, shipped as a
+      container from ECR, exposed through Cloudflare, and scraped by Prometheus.
+    </p>
+
+    <div class="grid">
+      <div class="card"><div class="k">Web host</div><div class="v">10.0.0.5</div></div>
+      <div class="card"><div class="k">Registry</div><div class="v">ECR · final-project</div></div>
+      <div class="card"><div class="k">Metrics</div><div class="v">:9100 → Prometheus</div></div>
+      <div class="card"><div class="k">Edge</div><div class="v">Cloudflare Tunnel</div></div>
+    </div>
+
+    <footer>
+      Served from <code>app/server.py</code> · <a href="/healthz">/healthz</a>
+    </footer>
+  </main>
+</body>
+</html>
