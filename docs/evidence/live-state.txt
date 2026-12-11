@@ -1,0 +1,17 @@
+# Live state capture - 2026-12-11T19:35:10Z
+
+## Application (Elastic IP 54.169.197.191)
+root:    200
+healthz: 200
+
+## Application via domain
+dns:     54.169.197.191 
+root:    200
+healthz: 200
+
+## Documentation (GitHub Pages)
+pages:   200
+
+## Monitoring (private subnet, no public listener by design)
+monitoring dns: (none - reachable only via SSM port-forward)
+

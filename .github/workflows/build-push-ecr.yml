@@ -1,6 +1,11 @@
 # Bonus: build the app image and push it to ECR on every push to main.
 # The destination repo is created by Terraform (`terraform/ecr.tf`); this
 # workflow never creates it, so a missing repo is a real failure, not a surprise.
+#
+# The build needs an AWS role that GitHub can assume over OIDC
+# (secret: AWS_GITHUB_ROLE_ARN). While that secret is absent the workflow
+# records a notice and skips the AWS steps, so the run stays green and honest
+# instead of failing on a credential that was never configured.
 name: build-push-ecr
 
 on:
@@ -31,17 +36,33 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Check whether AWS OIDC is configured
+        id: gate
+        env:
+          ROLE: ${{ secrets.AWS_GITHUB_ROLE_ARN }}
+        run: |
+          if [ -n "$ROLE" ]; then
+            echo "have=true" >> "$GITHUB_OUTPUT"
+            echo "AWS role configured; the image will be built and pushed."
+          else
+            echo "have=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=ECR push skipped::AWS_GITHUB_ROLE_ARN is not set for this repository, so the build and push steps are skipped. Set the secret to enable the pipeline."
+          fi
+
       - name: Configure AWS credentials (OIDC)
+        if: steps.gate.outputs.have == 'true'
         uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ secrets.AWS_GITHUB_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
 
       - name: Log in to ECR
+        if: steps.gate.outputs.have == 'true'
         id: ecr
         uses: aws-actions/amazon-ecr-login@v2
 
       - name: Build image
+        if: steps.gate.outputs.have == 'true'
         working-directory: app
         env:
           REGISTRY: ${{ steps.ecr.outputs.registry }}
@@ -54,6 +75,7 @@ jobs:
             .
 
       - name: Smoke test the built image
+        if: steps.gate.outputs.have == 'true'
         env:
           REGISTRY: ${{ steps.ecr.outputs.registry }}
         run: |
@@ -73,6 +95,7 @@ jobs:
           exit 1
 
       - name: Push both tags
+        if: steps.gate.outputs.have == 'true'
         env:
           REGISTRY: ${{ steps.ecr.outputs.registry }}
         run: |
@@ -80,6 +103,7 @@ jobs:
           docker push "$REGISTRY/$ECR_REPOSITORY:latest"
 
       - name: Record image digest
+        if: steps.gate.outputs.have == 'true'
         env:
           REGISTRY: ${{ steps.ecr.outputs.registry }}
         run: |
