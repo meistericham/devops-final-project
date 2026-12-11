@@ -1,17 +1,23 @@
-# Live state capture - 2026-12-11T19:35:10Z
+# Verification capture
 
-## Application (Elastic IP 54.169.197.191)
+Captured: 2026-12-11T19:36:47Z (UTC) / 2026-12-12 03:36 +08 local
+
+## Application — Elastic IP 54.169.197.191
 root:    200
 healthz: 200
 
-## Application via domain
+## Application — via domain (DNS A record -> Elastic IP)
 dns:     54.169.197.191 
 root:    200
 healthz: 200
 
-## Documentation (GitHub Pages)
+## Documentation — GitHub Pages
 pages:   200
 
-## Monitoring (private subnet, no public listener by design)
-monitoring dns: (none - reachable only via SSM port-forward)
+## Repository
+public:  https://github.com/meistericham/devops-final-project
 
+## Local quality gates
+terraform validate: 
+terraform fmt:      clean
+ansible-lint:       Passed: 0 failure(s), 0 warning(s) in 6 files processed of 8 encountered. Last profile that met the validation criteria was 'production'.

@@ -182,9 +182,9 @@ ansible-playbook playbooks/site.yml --tags tunnel          # Cloudflare Tunnel
 
 ### Phase 4 — DNS and TLS
 
-1. Cloudflare DNS: `A` record `devops` → the Elastic IP (`web_public_ip`), proxied.
+1. Cloudflare DNS: `A` record `web` (`web.meistericham.com`) → the Elastic IP (`web_public_ip`), proxied with a per-hostname SSL Flexible rule.
 2. `cloudflared tunnel create devops-monitoring` → note the tunnel ID and credentials.
-3. `cloudflared tunnel route dns devops-monitoring monitoring.devops.mohdhisyamudin.com`.
+3. `cloudflared tunnel route dns devops-monitoring monitoring.meistericham.com`.
 4. SSL/TLS mode: **Flexible** (the tunnel terminates TLS at Cloudflare; Grafana speaks
    plain HTTP on `localhost:3000`).
 
@@ -252,6 +252,17 @@ Captured output lives in `docs/evidence/`. Expected shape:
 | Prometheus | `curl -f http://<host>:9090/-/healthy` | `200` |
 | Grafana | `curl -f http://<host>:3000/api/health` | `database: ok` |
 | node_exporter | `curl -f http://10.0.0.5:9100/metrics` | `200` |
+
+### Live Evidence Screenshots
+
+#### 1. Web Application (`https://web.meistericham.com`)
+![Live Web Application](docs/evidence/web-live.png)
+
+#### 2. Grafana Monitoring Dashboard (`https://monitoring.meistericham.com`)
+![Grafana Node Exporter Full Dashboard](docs/evidence/grafana-dashboard.png)
+
+#### 3. Cloudflare Tunnel (`devops-monitoring` — Healthy)
+![Cloudflare Tunnel Healthy](docs/evidence/cloudflare-tunnel.png)
 
 ---
 

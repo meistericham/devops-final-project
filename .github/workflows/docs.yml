@@ -35,6 +35,7 @@ jobs:
           # renderer on the fly using the pages build is simpler, but we want
           # a plain static page so an outage on Actions never blanks the docs.
           cp README.md public/index.md
+          if [ -d docs/evidence ]; then mkdir -p public/docs && cp -r docs/evidence public/docs/; fi
 
           if [ -f app/CNAME ]; then cp app/CNAME public/CNAME; fi
 
