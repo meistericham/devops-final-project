@@ -16,6 +16,7 @@ override.tf.json
 *_override.tf.json
 
 # --- Ansible ---
+.ansible/
 ansible/collections/
 ansible/roles/geerlingguy.*/
 ansible/roles/ansible-role-*/

@@ -8,8 +8,8 @@ monitoring_private_ip: 10.0.0.136
 controller_private_ip: 10.0.0.135
 
 # Domains are set here so the tunnel and Grafana agree on the same name.
-web_domain: devops.hisyam.com
-monitoring_domain: monitoring.devops.hisyam.com
+web_domain: web.meistericham.com
+monitoring_domain: monitoring.meistericham.com
 
 # Never puts a password in the repo; sourced from the environment.
-grafana_admin_password: "{{ lookup('env', 'GRAFANA_ADMIN_PASSWORD') | default('changeme', true) }}"
+grafana_admin_password: "{{ lookup('env', 'GRAFANA_ADMIN_PASSWORD') }}"

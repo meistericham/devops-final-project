@@ -19,7 +19,12 @@
     # community.docker talks to the daemon and needs `requests` in the
     # interpreter Ansible selects on the target. `pip` (the module) itself needs
     # `packaging`, so it must arrive with pip.
+    # AL2023 package names differ from PyPI names; dnf is tried first because
+    # AL2023 blocks system-wide pip installs (PEP 668).
     base_pip_packages:
+      - python3-packaging
+      - python3-requests
+    base_pip_fallback:
       - packaging
       - requests
 
@@ -35,10 +40,18 @@
         state: present
 
     - name: Install Python dependencies for Ansible modules
-      ansible.builtin.pip:
+      ansible.builtin.dnf:
         name: "{{ base_pip_packages }}"
         state: present
+
+    - name: Install Python dependencies for Ansible modules (pip fallback)
+      ansible.builtin.pip:
+        name: "{{ base_pip_fallback }}"
+        state: present
         executable: pip3
+        extra_args: --break-system-packages
+      register: base_pip_install
+      failed_when: false
 
     - name: Ensure timezone is UTC (log correlation)
       community.general.timezone:

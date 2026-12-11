@@ -5,8 +5,8 @@ for a three-tier AWS deployment, built end to end in `ap-southeast-1`.
 
 | | URL |
 |---|---|
-| **Application** | https://devops.hisyam.com |
-| **Monitoring (Grafana)** | https://monitoring.devops.hisyam.com |
+| **Application** | https://web.meistericham.com |
+| **Monitoring (Grafana)** | https://monitoring.meistericham.com |
 | **Repository** | https://github.com/meistericham/devops-final-project |
 | **Documentation** | https://meistericham.github.io/devops-final-project/ |
 
@@ -66,7 +66,7 @@ traffic from the internet.
 │   ├── ansible.cfg
 │   ├── requirements.yml      # pinned Galaxy roles + collections
 │   ├── inventory/hosts.yml
-│   ├── group_vars/devops.yml
+│   ├── inventory/group_vars/all.yml
 │   ├── playbooks/
 │   │   ├── site.yml          # one entrypoint, tagged per phase
 │   │   ├── 00-base.yml
@@ -137,7 +137,7 @@ aws ecr get-login-password --region ap-southeast-1 \
   | docker login --username AWS --password-stdin "$(terraform -chdir=terraform output -raw ecr_repository_url | cut -d/ -f1)"
 
 cd app
-docker build -t "$(terraform -chdir=../terraform output -raw ecr_repository_url):latest" .
+docker build --platform linux/arm64 -t "$(terraform -chdir=../terraform output -raw ecr_repository_url):latest" .
 docker push "$(terraform -chdir=../terraform output -raw ecr_repository_url):latest"
 ```
 
@@ -184,7 +184,7 @@ ansible-playbook playbooks/site.yml --tags tunnel          # Cloudflare Tunnel
 
 1. Cloudflare DNS: `A` record `devops` → the Elastic IP (`web_public_ip`), proxied.
 2. `cloudflared tunnel create devops-monitoring` → note the tunnel ID and credentials.
-3. `cloudflared tunnel route dns devops-monitoring monitoring.devops.hisyam.com`.
+3. `cloudflared tunnel route dns devops-monitoring monitoring.devops.mohdhisyamudin.com`.
 4. SSL/TLS mode: **Flexible** (the tunnel terminates TLS at Cloudflare; Grafana speaks
    plain HTTP on `localhost:3000`).
 

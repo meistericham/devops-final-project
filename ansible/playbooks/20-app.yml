@@ -11,7 +11,7 @@
 
   vars:
     ecr_registry: "{{ lookup('env', 'ECR_REGISTRY') }}"
-    ecr_repo: "{{ lookup('env', 'ECR_REPO') | default('devops-bootcamp/final-project-hisyam') }}"
+    ecr_repo: "{{ lookup('env', 'ECR_REPO') | default('devops-bootcamp/final-project-hisyam', true) }}"
     image_tag: "{{ lookup('env', 'IMAGE_TAG') | default('latest', true) }}"
     app_container_name: ship
     app_host_port: 80

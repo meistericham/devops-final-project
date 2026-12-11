@@ -73,8 +73,9 @@ variable "monitoring_private_ip" {
 }
 
 variable "instance_type" {
-  type    = string
-  default = "t3.micro"
+  description = "Instance type. t4g.* is arm64, matching the arm64 AL2023 AMI filter in compute.tf."
+  type        = string
+  default     = "t4g.micro"
 }
 
 variable "ami_id" {

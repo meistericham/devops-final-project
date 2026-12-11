@@ -16,6 +16,13 @@
     grafana_port: 3000
     node_exporter_port: 9100
 
+  pre_tasks:
+    - name: Require a Grafana admin password
+      ansible.builtin.assert:
+        that: grafana_admin_password | length > 0
+        fail_msg: Export GRAFANA_ADMIN_PASSWORD before deploying Grafana.
+      when: "'monitoring' in group_names"
+
   tasks:
     - name: Create stack directories
       ansible.builtin.file:
@@ -105,7 +112,9 @@
         state: started
         restart_policy: unless-stopped
         published_ports:
-          - "{{ grafana_port }}:3000"
+          # Loopback only: Grafana is reached through the Cloudflare Tunnel,
+          # never straight from the internet.
+          - "127.0.0.1:{{ grafana_port }}:3000"
         env:
           GF_SECURITY_ADMIN_PASSWORD: "{{ grafana_admin_password }}"
           GF_USERS_ALLOW_SIGN_UP: "false"
@@ -123,11 +132,13 @@
     - name: Restart prometheus
       community.docker.docker_container:
         name: prometheus
+        image: prom/prometheus:v2.54.1
         state: started
         restart: true
 
     - name: Restart grafana
       community.docker.docker_container:
         name: grafana
+        image: grafana/grafana:11.2.0
         state: started
         restart: true
