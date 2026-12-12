@@ -21,3 +21,9 @@ public:  https://github.com/meistericham/devops-final-project
 terraform validate: 
 terraform fmt:      clean
 ansible-lint:       Passed: 0 failure(s), 0 warning(s) in 6 files processed of 8 encountered. Last profile that met the validation criteria was 'production'.
+
+--- Submission verification (2026-12-12 MYT) ---
+https://web.meistericham.com            -> 200 (HTTPS via Cloudflare proxy + SSL Flexible)
+https://web.meistericham.com/healthz    -> 200
+https://monitoring.meistericham.com     -> 200 (/api/health ok via Cloudflare Tunnel devops-monitoring)
+https://meistericham.github.io/devops-final-project/ -> 200 (with live evidence screenshots)
